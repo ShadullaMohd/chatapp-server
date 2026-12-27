@@ -35,6 +35,10 @@ app.get("/", (req, res) => {
   res.send("✅ Let's Connect server is running successfully!");
 });
 
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok", uptime: Math.round(process.uptime()) });
+});
+
 app.use("/api/auth", authRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/friends", friendRoutes);
