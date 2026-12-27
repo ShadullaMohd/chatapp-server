@@ -24,18 +24,18 @@ export const sendOtpEmail = async (toEmail, username, otp) => {
     await axios.post(
       "https://api.brevo.com/v3/smtp/email",
       {
-        sender: { name: "Chat App", email: "chatxapp4@gmail.com" },
+        sender: { name: "Let's Connect", email: "chatxapp4@gmail.com" },
         to: [{ email: toEmail }],
-        subject: "Your OTP Code - Chat App Verification",
+        subject: "Your OTP Code - Let's Connect Verification",
         htmlContent: `
           <div style="font-family:Arial,sans-serif;padding:10px">
             <h2>Hi ${safeUsername}, 👋</h2>
-            <p>Thank you for registering with our Chat App!</p>
+            <p>Thank you for registering with Let's Connect!</p>
             <p>Your OTP for verification is:</p>
             <h2 style="color:#2E86C1;">${safeOtp}</h2>
             <p>This code will expire in 15 minutes.</p>
             <br/>
-            <p>Cheers,<br/>Chat App Team</p>
+            <p>Cheers,<br/>Let's Connect Team</p>
           </div>
         `,
       },

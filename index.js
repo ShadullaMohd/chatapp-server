@@ -32,7 +32,7 @@ app.use(
 );
 
 app.get("/", (req, res) => {
-  res.send("✅ ChatApp server is running successfully!");
+  res.send("✅ Let's Connect server is running successfully!");
 });
 
 app.use("/api/auth", authRoutes);
