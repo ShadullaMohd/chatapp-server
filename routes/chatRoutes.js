@@ -1,49 +1,49 @@
 import express from "express";
 import { pool } from "../db.js";
-import jwt from "jsonwebtoken";
+import { verifyToken } from "../middleware/authMiddleware.js";
+import { areFriends } from "../models/friendModel.js";
 
 const router = express.Router();
 
 /**
- * ✅ Middleware to verify JWT token and attach user info to req.user
- */
-function verifyToken(req, res, next) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({ message: "Missing or invalid token" });
-  }
-
-  const token = authHeader.split(" ")[1];
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // now req.user.id and req.user.username are available
-    next();
-  } catch (err) {
-    console.error("Invalid token:", err);
-    return res.status(403).json({ message: "Invalid or expired token" });
-  }
-}
-
-/**
- * ✅ Get full chat history between logged-in user and another user
- *    Includes BOTH directions of messages.
+ * Get full chat history between logged-in user and a friend.
  */
 router.get("/history/:receiverId", verifyToken, async (req, res) => {
-  const senderId = parseInt(req.user.id);
-  const receiverId = parseInt(req.params.receiverId);
+  const senderId = parseInt(req.user.id, 10);
+  const receiverId = parseInt(req.params.receiverId, 10);
+
+  if (!Number.isInteger(receiverId) || receiverId <= 0) {
+    return res.status(400).json({ message: "Invalid receiver ID" });
+  }
+
+  if (senderId === receiverId) {
+    return res.status(400).json({ message: "Invalid chat target" });
+  }
 
   try {
+    const friends = await areFriends(senderId, receiverId);
+    if (!friends) {
+      return res
+        .status(403)
+        .json({ message: "You can only view chat history with friends" });
+    }
+
     const result = await pool.query(
       `
-      SELECT 
-        m.*, 
+      SELECT
+        m.id,
+        m.sender_id,
+        m.receiver_id,
+        m.content,
+        m.created_at,
+        m.delivered,
+        m.seen,
         s.username AS sender_name,
         r.username AS receiver_name
       FROM messages m
       JOIN users s ON m.sender_id = s.id
       JOIN users r ON m.receiver_id = r.id
-      WHERE 
+      WHERE
         (m.sender_id = $1 AND m.receiver_id = $2)
         OR
         (m.sender_id = $2 AND m.receiver_id = $1)
@@ -55,7 +55,7 @@ router.get("/history/:receiverId", verifyToken, async (req, res) => {
     return res.json({ messages: result.rows });
   } catch (err) {
     console.error("❌ Error fetching chat history:", err);
-    res.status(500).json({ message: "Error fetching chat history" });
+    return res.status(500).json({ message: "Error fetching chat history" });
   }
 });
 

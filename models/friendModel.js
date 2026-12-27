@@ -26,42 +26,57 @@ export async function sendFriendRequest(requesterId, receiverId) {
 
 export async function getFriendRequests(userId) {
   const result = await pool.query(
-    `SELECT f.id, u.username, u.email
+    `SELECT f.id, f.requester_id, u.username, u.email
      FROM friends f
      JOIN users u ON f.requester_id = u.id
-     WHERE f.receiver_id=$1 AND f.status='pending'`,
+     WHERE f.receiver_id = $1 AND f.status = 'pending'
+     ORDER BY f.created_at DESC`,
     [userId]
   );
   return result.rows;
 }
 
-export async function acceptFriendRequest(requestId) {
+export async function acceptFriendRequest(requestId, receiverId) {
   const result = await pool.query(
     `UPDATE friends
-     SET status='accepted'
-     WHERE id=$1
+     SET status = 'accepted'
+     WHERE id = $1 AND receiver_id = $2 AND status = 'pending'
      RETURNING requester_id, receiver_id`,
-    [requestId]
+    [requestId, receiverId]
   );
 
   if (result.rowCount === 0) return null;
-  return result.rows[0]; // ✅ don’t insert reciprocal row
+  return result.rows[0];
 }
 
 export async function getFriendsList(userId) {
   const query = `
     SELECT DISTINCT u.id, u.username, u.email
     FROM friends f
-    JOIN users u 
+    JOIN users u
       ON (
-        CASE 
+        CASE
           WHEN f.requester_id = $1 THEN f.receiver_id = u.id
           ELSE f.requester_id = u.id
         END
       )
     WHERE (f.requester_id = $1 OR f.receiver_id = $1)
-      AND f.status = 'accepted';
+      AND f.status = 'accepted'
+    ORDER BY u.username ASC;
   `;
   const result = await pool.query(query, [userId]);
   return result.rows;
+}
+
+export async function areFriends(userA, userB) {
+  const result = await pool.query(
+    `SELECT 1
+     FROM friends
+     WHERE status = 'accepted'
+       AND ((requester_id = $1 AND receiver_id = $2)
+         OR (requester_id = $2 AND receiver_id = $1))
+     LIMIT 1`,
+    [userA, userB]
+  );
+  return result.rowCount > 0;
 }
